@@ -98,7 +98,7 @@ sequenceDiagram
 
     Shopper->>UI: Send message for chart_id
     UI->>API: POST /messages/ with chart_id and message
-    API->>DB: Resolve chart and user role; store user message
+    API->>DB: Resolve chart and user role, then store user message
     API->>DB: Read recent messages and update chart summary
     API->>Router: Build prompt with summary and query
     alt User role is admin
@@ -257,3 +257,4 @@ Frontend/
   src/config/      Shared Axios API client
   src/services/    Chat API helper
 ```
+
