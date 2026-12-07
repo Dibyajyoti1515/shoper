@@ -1,0 +1,67 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  core-service:
+    build: ./core-service
+    environment:
+      PORT: 8080
+      MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Backend/.env}
+    depends_on:
+      mongo:
+        condition: service_healthy
+  order-service:
+    build: ./order-service
+    environment:
+      PORT: 8080
+      MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Backend/.env}
+      CORE_SERVICE_URL: http://core-service:8080
+    depends_on:
+      mongo:
+        condition: service_healthy
+      core-service:
+        condition: service_started
+  ai-service:
+    build: ./ai-service
+    environment:
+      PORT: 8080
+      MONGO_URL: ${MONGO_URL:-mongodb://mongo:27017}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Backend/.env}
+      CORE_SERVICE_URL: http://core-service:8080
+      ORDER_SERVICE_URL: http://order-service:8080
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_GENAI_USE_VERTEXAI: ${GOOGLE_GENAI_USE_VERTEXAI:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SESSION_DB_URL: sqlite+aiosqlite:////data/my_agent_data.db
+    volumes:
+      - ai_sessions:/data
+    depends_on:
+      mongo:
+        condition: service_healthy
+      core-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in Backend/.env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+    depends_on:
+      - core-service
+      - order-service
+      - ai-service
+volumes:
+  mongo_data:
+  ai_sessions:
